@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 
-function Home() {
+function Home({ copilotMode }) {
     return (
         <section className="page-section">
             <p className="eyebrow">PERSONAL WEBSITE</p>
             <p className="home-welcome">Welcome to SNichols.co.nz</p>
-            <a className="home-login-link" href="/admin.html">
+            <a className="home-login-link" href={copilotMode ? '/admin.html?view=copilot' : '/admin.html'}>
                 Login
             </a>
         </section>
@@ -54,7 +54,7 @@ function App() {
                 </header>
                 <main className="page-content">
                     <Routes>
-                        <Route path="/" element={<Home />} />
+                        <Route path="/" element={<Home copilotMode={copilotMode} />} />
                         <Route path="Portfolio" element={<Portfolio />} />
                         <Route path="Contact" element={<Contact />} />
                     </Routes>
