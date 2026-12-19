@@ -130,7 +130,149 @@
                 height: min(700px, 86vh);
             }
         }
+
+        :root.copilot-view {
+            color-scheme: light;
+            --copilot-background: #f4f2ed;
+            --copilot-text: #202b39;
+            --copilot-muted: #516174;
+            --copilot-border: #e1e5df;
+            --copilot-card: rgba(255, 255, 255, 0.88);
+            --copilot-accent: #087b66;
+            --copilot-accent-hover: #066653;
+        }
+
+        html.copilot-view,
+        html.copilot-view body {
+            min-height: 100%;
+            height: auto;
+            overflow: auto;
+            color: var(--copilot-text);
+            background: var(--copilot-background);
+        }
+
+        html.copilot-view body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background:
+                radial-gradient(ellipse at 80% 0%, rgba(165, 218, 204, 0.38), transparent 38rem),
+                var(--copilot-background);
+        }
+
+        .copilot-view #login-view {
+            flex: 0 1 40rem;
+            width: 100%;
+            min-width: 0;
+            min-height: 100dvh;
+            height: auto;
+            padding: clamp(1.25rem, 5vw, 3rem);
+            box-sizing: border-box;
+        }
+
+        .copilot-view .login-card {
+            width: min(100%, 32rem);
+            padding: clamp(2rem, 7vw, 3.5rem);
+            box-sizing: border-box;
+            border: 1px solid var(--copilot-border);
+            border-radius: 1.5rem;
+            background: var(--copilot-card);
+            box-shadow: 0 1.5rem 4rem rgba(37, 55, 49, 0.1);
+        }
+
+        .copilot-view .login-card h2 {
+            margin: 0 0 1.75rem !important;
+            color: var(--copilot-text);
+            font-size: clamp(2rem, 6vw, 3rem);
+            letter-spacing: -0.06em;
+        }
+
+        .copilot-view .auth-btn,
+        .copilot-view a.button {
+            min-height: 2.9rem;
+            border: 1px solid var(--copilot-accent);
+            border-radius: 999px;
+            background: var(--copilot-accent);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            transition: background 160ms ease, transform 160ms ease;
+        }
+
+        .copilot-view #btn-login {
+            width: fit-content;
+            max-width: 100%;
+            margin: 0 auto;
+        }
+
+        .copilot-view .auth-btn:hover,
+        .copilot-view a.button:hover {
+            transform: translateY(-2px);
+            background: var(--copilot-accent-hover);
+        }
+
+        .copilot-view .auth-btn:focus-visible,
+        .copilot-view a.button:focus-visible,
+        .copilot-view #user-bar:focus-visible {
+            outline: 3px solid var(--copilot-accent);
+            outline-offset: 3px;
+        }
+
+        .copilot-view #dashboard-view.wrap {
+            min-height: 100dvh;
+            height: auto;
+            padding: clamp(1.25rem, 5vw, 3rem);
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+            grid-template-rows: none;
+            align-content: center;
+            gap: 1rem;
+        }
+
+        .copilot-view #status-msg {
+            color: var(--copilot-muted);
+        }
+
+        .copilot-view #user-bar {
+            color: var(--copilot-muted);
+            background: linear-gradient(to top, var(--copilot-background), transparent);
+        }
+
+        .copilot-view #user-bar:hover {
+            color: var(--copilot-accent);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root.copilot-view {
+                color-scheme: dark;
+                --copilot-background: #141a20;
+                --copilot-text: #e7edf2;
+                --copilot-muted: #aab8c5;
+                --copilot-border: #35414b;
+                --copilot-card: rgba(34, 44, 54, 0.9);
+                --copilot-accent: #75d5bd;
+                --copilot-accent-hover: #56b99f;
+            }
+
+            html.copilot-view body {
+                background:
+                    radial-gradient(ellipse at 80% 0%, rgba(49, 112, 97, 0.28), transparent 38rem),
+                    var(--copilot-background);
+            }
+
+            .copilot-view .login-card {
+                box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.2);
+            }
+
+            .copilot-view .auth-btn,
+            .copilot-view a.button {
+                color: #141a20;
+            }
+        }
     </style>
+    <script>
+        if (new URLSearchParams(window.location.search).get('view') === 'copilot') {
+            document.documentElement.classList.add('copilot-view');
+        }
+    </script>
 </head>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-T6ZXM690HF"></script>
