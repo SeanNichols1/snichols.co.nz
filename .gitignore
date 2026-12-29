@@ -3,3 +3,8 @@
 
 # Build tool caches
 **/node_modules/.cache/
+
+# Made by npm install, npm run build and firebase deploy
+node_modules/
+dist/
+.firebase/
