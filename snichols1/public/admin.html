@@ -102,7 +102,7 @@
         }
 
         #user-bar:hover {
-            color: var(--accent-1);
+            color: #fff;
         }
 
         .wrap {
@@ -322,6 +322,8 @@
         const userBar = document.getElementById('user-bar');
         const statusMsg = document.getElementById('status-msg');
 
+        let signOutTimer;
+
         async function loadLinksFromFirestore() {
             statusMsg.textContent = "Verifying permissions...";
             statusMsg.style.display = 'block';
@@ -363,13 +365,17 @@
     `;
 
                 // Timeout
-                setTimeout(() => {
+                signOutTimer = setTimeout(() => {
                     signOut(auth);
                 }, 3000);
             }
         }
 
         onAuthStateChanged(auth, (user) => {
+            // The message and the timed sign-out were for whoever was signed in before
+            clearTimeout(signOutTimer);
+            statusMsg.style.display = 'none';
+
             if (user) {
                 // Hide login and show links
                 loginView.style.display = 'none';
