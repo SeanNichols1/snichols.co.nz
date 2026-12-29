@@ -5,6 +5,33 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+          },
+          {
+            "key": "Content-Security-Policy-Report-Only",
+            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.googletagmanager.com 'sha256-QnWkk6u/UDlValWgJBvSjjtVbSFtkYHW996TbLGDn+g=' 'sha256-7H97gyNEnAMdd/YZuXblJV+z1GEDCrnJnYKRhVuIA6k=' 'sha256-MvhbCH4+6HljamYecRYcQ2E/3wvgVhWGU9xZb/QWovA=' 'sha256-J2nNkAHD73o2CFtf4zoWcCFVi1JP68UEsys1whdXbUs='; connect-src 'self' https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://snichols-f6e64.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+          }
+        ]
+      }
     ]
   }
 }
