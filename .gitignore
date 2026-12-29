@@ -1,0 +1,5 @@
+# Visual Studio working files
+.vs/
+
+# Build tool caches
+**/node_modules/.cache/
