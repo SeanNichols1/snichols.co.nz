@@ -32,6 +32,16 @@
           }
         ]
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/Portfolio",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/Contact",
+        "destination": "/index.html"
+      }
     ]
   }
 }
