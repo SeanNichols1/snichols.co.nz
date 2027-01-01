@@ -82,6 +82,17 @@
             box-shadow: 0 20px 50px rgba(0,0,0,0.3);
         }
 
+        #login-msg {
+            max-width: 17rem;
+            margin: 20px auto 0;
+            color: #ff8080;
+            line-height: 1.4;
+        }
+
+        #login-msg:empty {
+            display: none;
+        }
+
         #user-bar {
             position: fixed;
             bottom: 0;
@@ -140,6 +151,7 @@
             --copilot-card: rgba(255, 255, 255, 0.88);
             --copilot-accent: #087b66;
             --copilot-accent-hover: #066653;
+            --copilot-error: #a8322a;
         }
 
         html.copilot-view,
@@ -227,6 +239,10 @@
             gap: 1rem;
         }
 
+        .copilot-view #login-msg {
+            color: var(--copilot-error);
+        }
+
         .copilot-view #status-msg {
             color: var(--copilot-muted);
         }
@@ -250,6 +266,7 @@
                 --copilot-card: rgba(34, 44, 54, 0.9);
                 --copilot-accent: #75d5bd;
                 --copilot-accent-hover: #56b99f;
+                --copilot-error: #ff9b93;
             }
 
             html.copilot-view body {
@@ -289,6 +306,7 @@
         <div class="login-card">
             <h2 style="margin-top:0">Welcome</h2>
             <button id="btn-login" class="auth-btn">Sign in with Google</button>
+            <p id="login-msg" role="alert"></p>
         </div>
     </div>
 
@@ -318,13 +336,31 @@
         const provider = new GoogleAuthProvider();
 
         const loginView = document.getElementById('login-view');
+        const loginMsg = document.getElementById('login-msg');
         const dashboardView = document.getElementById('dashboard-view');
         const userBar = document.getElementById('user-bar');
         const statusMsg = document.getElementById('status-msg');
 
-        let signOutTimer;
+        const NOT_ALLOWED = "That Google account doesn't have access to this page.";
 
-        async function loadLinksFromFirestore() {
+        // What the sign-in card says when signInWithPopup fails
+        function signInProblem(code) {
+            switch (code) {
+                case 'auth/cancelled-popup-request':
+                    return ''; // the button was pressed again, and that newer try is still going
+                case 'auth/admin-restricted-operation':
+                case 'auth/user-disabled':
+                    return NOT_ALLOWED;
+                case 'auth/popup-blocked':
+                    return "Your browser blocked the Google sign-in window. Allow pop-ups for this site, then try again.";
+                case 'auth/popup-closed-by-user':
+                    return "The Google window closed before sign-in finished. Please try again.";
+                default:
+                    return `Google sign-in didn't work (${code || 'unknown error'}). Please try again.`;
+            }
+        }
+
+        async function loadLinksFromFirestore(user) {
             statusMsg.textContent = "Verifying permissions...";
             statusMsg.style.display = 'block';
             dashboardView.innerHTML = ''; 
@@ -354,26 +390,19 @@
                 // Error handling
                 console.error("Firestore Access Error:", e);
 
-                // Error message
-                dashboardView.style.display = 'none';
-                statusMsg.style.display = 'block';
-                statusMsg.innerHTML = `
-      <div style="color: #ff8080; background: rgba(255,0,0,0.1); padding: 20px; border-radius: 10px; border: 1px solid rgba(255,0,0,0.2);">
-        <strong>Access Denied</strong><br>
-        Your account does not have permission to view these records.
-      </div>
-    `;
+                // Someone else has signed in since, so this is no longer about them
+                if (auth.currentUser?.uid !== user.uid) return;
 
-                // Timeout
-                signOutTimer = setTimeout(() => {
-                    signOut(auth);
-                }, 3000);
+                // The reason stays on the sign-in card until the next try
+                loginMsg.textContent = e.code === 'permission-denied'
+                    ? NOT_ALLOWED
+                    : "You signed in, but the links didn't load. Please try again.";
+                await signOut(auth);
             }
         }
 
         onAuthStateChanged(auth, (user) => {
-            // The message and the timed sign-out were for whoever was signed in before
-            clearTimeout(signOutTimer);
+            // The message was for whoever was signed in before
             statusMsg.style.display = 'none';
 
             if (user) {
@@ -384,7 +413,7 @@
                 userBar.textContent = `Logout (${user.email})`;
 
                 // Firestore to load the internal IP addresses
-                loadLinksFromFirestore();
+                loadLinksFromFirestore(user);
             } else {
                 dashboardView.style.display = 'none';
                 loginView.style.display = 'flex';
@@ -392,7 +421,15 @@
             }
         });
 
-        document.getElementById('btn-login').onclick = () => signInWithPopup(auth, provider);
+        document.getElementById('btn-login').onclick = async () => {
+            loginMsg.textContent = '';
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (e) {
+                console.error("Sign-in failed:", e);
+                loginMsg.textContent = signInProblem(e.code);
+            }
+        };
         userBar.onclick = async () => {
             try {
                 await signOut(auth);
