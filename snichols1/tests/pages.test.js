@@ -14,59 +14,114 @@ const later = () => new Promise((done) => setTimeout(done, 5))
 
 async function openAdmin({ signedIn = null, links }) {
     const script = /<script type="module">([\s\S]*?)<\/script>/.exec(read('public/admin.html'))[1]
-    const elements = {}, timers = new Map()
-    const page = { user: signedIn, timers, shown: (id) => !['', 'none'].includes(elements[id].style.display) }
-    const newElement = () => ({ style: { display: '' }, children: [], appendChild(child) { this.children.push(child) } })
-    page.switchTo = async (user) => { page.user = user; page.onUser(user); await later() }
+    const elements = {}
+    const page = { currentUser: signedIn, shown: (id) => !['', 'none'].includes(elements[id].style.display) }
+    const newElement = () => ({ style: { display: '' }, textContent: '', children: [], appendChild(child) { this.children.push(child) } })
+    page.switchTo = async (user) => { page.currentUser = user; page.onUser(user); await later() }
     const firebase = {
         initializeApp: () => ({}), getAuth: () => page, getFirestore: () => ({}),
         collection: () => ({}), orderBy: () => ({}), query: () => ({}),
         getDocs: async () => {
-            const found = links[page.user.email]
-            if (!found) throw Object.assign(new Error('no access'), { code: 'permission-denied' })
+            const found = await links[page.currentUser.uid]
+            if (!found) throw firebaseError('permission-denied')
             return { empty: !found.length, forEach: (fn) => found.forEach((link) => fn({ data: () => link })) }
         },
-        GoogleAuthProvider: class { }, signInWithPopup: async () => { },
-        onAuthStateChanged: (auth, fn) => { page.onUser = fn; fn(page.user) },
+        GoogleAuthProvider: class { }, signInWithPopup: () => page.googleWindow(),
+        onAuthStateChanged: (auth, fn) => { page.onUser = fn; fn(page.currentUser) },
         signOut: () => page.switchTo(null),
     }
     vm.runInNewContext(script.replace(/^\s*import .*$/gm, ''), {
         ...firebase,
         console: { error() { } },
         document: { getElementById: (id) => elements[id] ??= newElement(), createElement: newElement },
-        setTimeout: (fn) => { timers.set(timers.size + 1, fn); return timers.size },
-        clearTimeout: (id) => timers.delete(id),
     })
     await later()
-    page.timePasses = async () => { for (const [id, fn] of [...timers]) if (timers.delete(id)) fn(); await later() }
     page.links = () => elements['dashboard-view'].children.length
+    page.message = () => elements['login-msg'].textContent
+    // Presses "Sign in with Google". googleWindow does what the person, or the browser, does next.
+    page.signIn = async (googleWindow) => { page.googleWindow = googleWindow; elements['btn-login'].onclick(); await later() }
     return page
 }
 
-const stranger = { email: 'stranger@example.test' }, owner = { email: 'owner@example.test' }
-const links = { [owner.email]: [{ name: 'A', url: 'https://a.example.test/' }] }
+const firebaseError = (code) => Object.assign(new Error(code), { code })
+const stranger = { uid: 'stranger', email: 'stranger@example.test' }, owner = { uid: 'owner', email: 'owner@example.test' }
+const links = { owner: [{ name: 'A', url: 'https://a.example.test/' }] }
+const notAllowed = /doesn't have access/
 
-test('admin: "Access Denied" is shown, then makes room for the sign-in card', async () => {
-    const page = await openAdmin({ signedIn: stranger, links })
-    assert.ok(page.shown('status-msg'))
-    assert.ok(!page.shown('login-view'))
-    await page.timePasses()
-    assert.strictEqual(page.user, null)
+test('admin: an account without access is signed out, and the sign-in card keeps saying why', async () => {
+    const page = await openAdmin({ links })
+    assert.strictEqual(page.message(), '')
+    await page.signIn(() => page.switchTo(stranger))
+    assert.strictEqual(page.currentUser, null)
     assert.ok(page.shown('login-view'))
     assert.ok(!page.shown('status-msg'))
+    assert.match(page.message(), notAllowed)
+    assert.doesNotMatch(page.message(), /@/)
 })
 
-test('admin: signing in again right after "Access Denied" is not undone', async () => {
+test('admin: the next try clears the message, and an allowed account gets in', async () => {
     const page = await openAdmin({ signedIn: stranger, links })
-    await page.switchTo(owner)
-    await page.timePasses()
-    assert.strictEqual(page.user, owner)
+    assert.match(page.message(), notAllowed)
+    await page.signIn(async () => {
+        assert.strictEqual(page.message(), '')
+        await page.switchTo(owner)
+    })
+    assert.strictEqual(page.currentUser, owner)
     assert.ok(page.shown('dashboard-view'))
+    assert.ok(!page.shown('login-view'))
     assert.strictEqual(page.links(), 1)
 })
 
+test('admin: a sign-in that fails says so, and not that the account has no access', async () => {
+    const page = await openAdmin({ links })
+    for (const [code, expected] of [
+        ['auth/popup-blocked', /blocked/],
+        ['auth/popup-closed-by-user', /closed/],
+        ['auth/network-request-failed', /didn't work \(auth\/network-request-failed\)/],
+        [undefined, /didn't work/],
+    ]) {
+        await page.signIn(async () => { throw firebaseError(code) })
+        assert.ok(page.shown('login-view'))
+        assert.match(page.message(), expected)
+        assert.doesNotMatch(page.message(), notAllowed)
+    }
+})
+
+test('admin: an account that Firebase itself refuses gets the same message as one without access', async () => {
+    const page = await openAdmin({ links })
+    for (const code of ['auth/admin-restricted-operation', 'auth/user-disabled']) {
+        await page.signIn(async () => { throw firebaseError(code) })
+        assert.match(page.message(), notAllowed)
+    }
+})
+
+test('admin: pressing the button twice shows no failure for the first press', async () => {
+    const page = await openAdmin({ links })
+    await page.signIn(async () => { throw firebaseError('auth/cancelled-popup-request') })
+    assert.strictEqual(page.message(), '')
+})
+
+test('admin: links that fail to load are not blamed on the account', async () => {
+    const page = await openAdmin({ links: { get owner() { throw firebaseError('unavailable') } } })
+    await page.signIn(() => page.switchTo(owner))
+    assert.ok(page.shown('login-view'))
+    assert.match(page.message(), /links didn't load/)
+})
+
+test('admin: a refusal that arrives late does not sign out whoever signed in since', async () => {
+    let refuse
+    const page = await openAdmin({ links: { ...links, stranger: new Promise((done) => { refuse = done }) } })
+    await page.signIn(() => page.switchTo(stranger))
+    await page.switchTo(owner)
+    refuse()
+    await later()
+    assert.strictEqual(page.currentUser, owner)
+    assert.ok(page.shown('dashboard-view'))
+    assert.strictEqual(page.message(), '')
+})
+
 test('admin: "No links available" does not stay over the sign-in card', async () => {
-    const page = await openAdmin({ signedIn: owner, links: { [owner.email]: [] } })
+    const page = await openAdmin({ signedIn: owner, links: { owner: [] } })
     assert.ok(page.shown('status-msg'))
     await page.switchTo(null)
     assert.ok(!page.shown('status-msg'))
